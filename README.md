@@ -6,9 +6,11 @@ Hono + TypeScript + Deno で実装された画像圧縮ツールです。この�
 ## 機能
 
 - ドラッグ＆ドロップによる画像アップロード
-- PNG、JPEG、WebP形式の画像をサポート
-- AVIF形式への変換と圧縮
+- PNG、JPEG、WebP、HEIC（iPhone）形式の画像をサポート
+- AVIF形式への変換と圧縮（HEIC は JPEG に変換）
 - 圧縮済み画像のダウンロード
+- ブログの管理画面などから呼ぶための変換 API（`POST /api/convert`）
+- 変換時に位置情報（GPS）などのメタ情報を削除し、写真の向きを補正
 
 ## 必要条件
 
@@ -119,6 +121,29 @@ docker logs -f <コンテナID>
 - 適切な圧縮率での圧縮
 - 元の画像のアスペクト比を維持
 - Web表示に最適化された解像度調整
+
+## 変換 API（`POST /api/convert`）
+
+ほかのツール（ブログのローカル管理画面など）から呼ぶための窓口です。画像を受け取り、変換後の画像を**そのままレスポンスで返します**。サーバーにはファイルを残しません。
+
+```bash
+curl -F "image=@IMG_0001.HEIC" -o out.webp http://localhost:8000/api/convert
+```
+
+| フォーム項目 | 内容 | 既定値 |
+| --- | --- | --- |
+| `image` | 画像ファイル（PNG / JPEG / WebP / HEIC / HEIF） | 必須 |
+| `format` | 出力形式 `webp` か `jpeg` | `webp` |
+| `maxWidth` | 幅の上限 px（100〜4000）。小さい画像は拡大しない | `1600` |
+| `quality` | 画質 1〜100 | `80` |
+
+レスポンスヘッダー: `Content-Type`、`X-Image-Extension`（`webp` / `jpg`）、`X-Image-Width`、`X-Image-Height`、`X-Original-Size`（元のバイト数）
+
+変換では次の処理を必ず行います。
+
+- **位置情報などのメタ情報を削除**（`-strip`）: iPhone の写真には撮影場所の GPS 情報が入っているため、公開前に消す
+- **向きの補正**（`-auto-orient`）: 縦向きで撮った写真が横倒しにならないよう、実際に回転させる
+- **縮小**: 指定幅より大きいときだけ縮める
 
 ## 注意事項
 

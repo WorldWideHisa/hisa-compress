@@ -5,6 +5,7 @@ RUN apt-get update && apt-get install -y \
     ffmpeg \
     imagemagick \
     libheif1 \
+    libheif-plugin-libde265 \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -23,7 +24,6 @@ RUN deno cache --reload --import-map=import_map.json deps.ts
 # ソースコードをコピー
 COPY src/ ./src/
 COPY public/ ./public/
-COPY imagetest/ ./imagetest/
 
 # 必要なディレクトリを作成
 RUN mkdir -p uploads processed
