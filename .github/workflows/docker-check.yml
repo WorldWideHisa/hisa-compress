@@ -1,0 +1,47 @@
+# Docker イメージの動作確認
+#
+# Dockerfile や src/ を変えたときだけ、実際にイメージをビルドして、
+# ネットにつながらない状態で起動 → ブログ用の変換（HEIC・向きの補正・位置情報の削除）を確かめる。
+# イメージはこの確認のあと捨てるだけで、どこにも公開しない。
+name: Docker の動作確認
+
+on:
+  pull_request:
+    paths:
+      - Dockerfile
+      - deps.ts
+      - deno.json
+      - import_map.json
+      - "src/**"
+      - "public/**"
+      - "test/docker/**"
+      - .github/workflows/docker-check.yml
+  push:
+    branches: [master]
+    paths:
+      - Dockerfile
+      - deps.ts
+      - deno.json
+      - import_map.json
+      - "src/**"
+      - "public/**"
+      - "test/docker/**"
+      - .github/workflows/docker-check.yml
+  # Actions の画面から手で動かすこともできる
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: イメージをビルド
+        run: docker build -t hisa-compress .
+
+      - name: ネットにつながらない状態で起動して、変換を確かめる
+        run: bash test/docker/check.sh
