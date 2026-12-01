@@ -34,4 +34,5 @@ EXPOSE 8000
 # アプリケーションを実行
 # 依存関係はビルド時に deno cache で取得済みなので、起動のたびに取り直さない（--reload を付けない）。
 # これで起動が速くなり、ネットにつながっていなくても起動できる
-CMD ["deno", "run", "--allow-net", "--allow-read", "--allow-write", "--allow-env", "--allow-run", "src/main.ts"]
+# --allow-ffi: npm 版の ImageScript が、画像の読み書きにネイティブのライブラリを使うため
+CMD ["deno", "run", "--allow-net", "--allow-read", "--allow-write", "--allow-env", "--allow-run", "--allow-ffi", "src/main.ts"]
