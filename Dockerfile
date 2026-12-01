@@ -32,4 +32,6 @@ RUN mkdir -p uploads processed
 EXPOSE 8000
 
 # アプリケーションを実行
-CMD ["deno", "run", "--reload", "--allow-net", "--allow-read", "--allow-write", "--allow-env", "--allow-run", "src/main.ts"]
+# 依存関係はビルド時に deno cache で取得済みなので、起動のたびに取り直さない（--reload を付けない）。
+# これで起動が速くなり、ネットにつながっていなくても起動できる
+CMD ["deno", "run", "--allow-net", "--allow-read", "--allow-write", "--allow-env", "--allow-run", "src/main.ts"]
