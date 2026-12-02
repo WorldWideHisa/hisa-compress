@@ -2,6 +2,11 @@ import { Hono } from "../../deps.ts";
 import { processImage } from "../services/image.ts";
 import { createThumbnail } from "../services/thumbnail.ts";
 import { generateUniqueFilename } from "../utils/file.ts";
+import {
+  CONVERT_INPUT_EXTENSIONS,
+  type ConvertFormat,
+  convertForBlog,
+} from "../services/convert.ts";
 import { extname } from "../../deps.ts";
 
 const imageRouter = new Hono();
@@ -122,6 +127,63 @@ imageRouter.post("/thumbnail", async (c) => {
   } catch (error) {
     console.error("Thumbnail error:", error);
     return c.json({ message: "Failed to create thumbnail", error: error.message }, 500);
+  }
+});
+
+// ブログ用の変換エンドポイント
+// 画像を受け取り、向き補正・メタ情報（位置情報など）の削除・縮小をして、変換後の画像をそのまま返す。
+// ファイルはサーバーに残さない（ブログの管理画面などから呼ばれる想定）。
+//   POST /api/convert  multipart/form-data
+//     image:    画像ファイル（PNG / JPEG / WebP / HEIC）
+//     format:   webp（既定） | jpeg
+//     maxWidth: 幅の上限 px（既定 1600、100〜4000）
+//     quality:  1〜100（既定 80）
+imageRouter.post("/convert", async (c) => {
+  try {
+    const formData = await c.req.formData();
+    const file = formData.get("image");
+    if (!(file instanceof File)) {
+      return c.json({ message: "No image file provided" }, 400);
+    }
+    const ext = extname(file.name).toLowerCase();
+    if (!CONVERT_INPUT_EXTENSIONS.includes(ext)) {
+      return c.json({ message: `Unsupported file format: ${ext}` }, 400);
+    }
+
+    const formatParam = String(formData.get("format") ?? "webp");
+    if (formatParam !== "webp" && formatParam !== "jpeg") {
+      return c.json({ message: "format must be webp or jpeg" }, 400);
+    }
+    const maxWidth = Number(formData.get("maxWidth") ?? 1600);
+    const quality = Number(formData.get("quality") ?? 80);
+    if (!Number.isInteger(maxWidth) || maxWidth < 100 || maxWidth > 4000) {
+      return c.json({ message: "maxWidth must be an integer between 100 and 4000" }, 400);
+    }
+    if (!Number.isInteger(quality) || quality < 1 || quality > 100) {
+      return c.json({ message: "quality must be an integer between 1 and 100" }, 400);
+    }
+
+    const input = new Uint8Array(await file.arrayBuffer());
+    const result = await convertForBlog(input, file.name, {
+      format: formatParam as ConvertFormat,
+      maxWidth,
+      quality,
+    });
+
+    return new Response(result.data, {
+      status: 200,
+      headers: {
+        "Content-Type": result.contentType,
+        "X-Image-Extension": result.extension,
+        "X-Image-Width": String(result.width),
+        "X-Image-Height": String(result.height),
+        "X-Original-Size": String(input.byteLength),
+      },
+    });
+  } catch (error) {
+    console.error("Convert error:", error);
+    const message = error instanceof Error ? error.message : String(error);
+    return c.json({ message: "Failed to convert image", error: message }, 500);
   }
 });
 

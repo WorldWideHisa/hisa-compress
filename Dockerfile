@@ -5,6 +5,7 @@ RUN apt-get update && apt-get install -y \
     ffmpeg \
     imagemagick \
     libheif1 \
+    libheif-plugin-libde265 \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -23,7 +24,6 @@ RUN deno cache --reload --import-map=import_map.json deps.ts
 # ソースコードをコピー
 COPY src/ ./src/
 COPY public/ ./public/
-COPY imagetest/ ./imagetest/
 
 # 必要なディレクトリを作成
 RUN mkdir -p uploads processed
@@ -32,4 +32,7 @@ RUN mkdir -p uploads processed
 EXPOSE 8000
 
 # アプリケーションを実行
-CMD ["deno", "run", "--reload", "--allow-net", "--allow-read", "--allow-write", "--allow-env", "--allow-run", "src/main.ts"]
+# 依存関係はビルド時に deno cache で取得済みなので、起動のたびに取り直さない（--reload を付けない）。
+# これで起動が速くなり、ネットにつながっていなくても起動できる
+# --allow-ffi: npm 版の ImageScript が、画像の読み書きにネイティブのライブラリを使うため
+CMD ["deno", "run", "--allow-net", "--allow-read", "--allow-write", "--allow-env", "--allow-run", "--allow-ffi", "src/main.ts"]
